@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Voice AI Assistant</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #f0f0eb;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem 1rem;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 640px;
+      background: #fff;
+      border-radius: 18px;
+      border: 1px solid #e5e5df;
+      padding: 2rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.2rem;
+      box-shadow: 0 2px 20px rgba(0,0,0,0.06);
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .title-block {}
+    .title { font-size: 18px; font-weight: 600; color: #111; }
+    .subtitle { font-size: 12px; color: #aaa; margin-top: 2px; }
+
+    .pill {
+      font-size: 11px;
+      font-weight: 500;
+      padding: 4px 13px;
+      border-radius: 999px;
+      border: 1px solid #e0e0d8;
+      background: #f5f5f0;
+      color: #999;
+      transition: all 0.3s ease;
+    }
+    .pill.listening { background: #EAF3DE; color: #3B6D11; border-color: #97C459; }
+    .pill.thinking  { background: #E6F1FB; color: #185FA5; border-color: #85B7EB; }
+    .pill.speaking  { background: #EEEDFE; color: #534AB7; border-color: #AFA9EC; }
+    .pill.error     { background: #FCEBEB; color: #A32D2D; border-color: #F09595; }
+    .pill.success   { background: #EAF3DE; color: #3B6D11; border-color: #97C459; }
+
+    /* API Key */
+    .api-row { display: flex; gap: 8px; }
+    .api-row input {
+      flex: 1;
+      font-size: 13px;
+      padding: 0 12px;
+      height: 40px;
+      border-radius: 8px;
+      border: 1px solid #ddd;
+      background: #fafafa;
+      color: #1a1a1a;
+      font-family: 'Courier New', monospace;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .api-row input:focus { border-color: #999; }
+    .api-row button {
+      font-size: 13px;
+      font-weight: 500;
+      padding: 0 18px;
+      height: 40px;
+      border-radius: 8px;
+      border: 1px solid #ddd;
+      background: #fff;
+      color: #111;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s;
+    }
+    .api-row button:hover { background: #f5f5f0; }
+
+    /* Chat box */
+    .chatbox {
+      background: #fafafa;
+      border: 1px solid #e8e8e3;
+      border-radius: 14px;
+      padding: 1rem;
+      height: 380px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      scroll-behavior: smooth;
+    }
+
+    .empty-hint {
+      margin: auto;
+      font-size: 13px;
+      color: #ccc;
+      text-align: center;
+      line-height: 1.8;
+    }
+
+    .msg-wrap { display: flex; flex-direction: column; }
+    .msg-wrap.user { align-items: flex-end; }
+    .msg-wrap.ai   { align-items: flex-start; }
+
+    .msg-label {
+      font-size: 10px;
+      color: #ccc;
+      margin-bottom: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .msg {
+      max-width: 85%;
+      padding: 10px 14px;
+      border-radius: 14px;
+      font-size: 14px;
+      line-height: 1.65;
+      word-break: break-word;
+    }
+    .msg.user {
+      background: #e8f0fb;
+      color: #1a1a1a;
+      border-bottom-right-radius: 3px;
+    }
+    .msg.ai {
+      background: #f0f0ec;
+      color: #1a1a1a;
+      border-bottom-left-radius: 3px;
+    }
+
+    /* Controls */
+    .controls { display: flex; gap: 10px; align-items: center; }
+
+    .mic-btn {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      border: 1px solid #ddd;
+      background: #fff;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: all 0.2s;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .mic-btn:hover { background: #f5f5f0; border-color: #bbb; }
+    .mic-btn.active {
+      background: #EAF3DE;
+      border-color: #97C459;
+      transform: scale(1.05);
+    }
+    .mic-btn.active svg { fill: #3B6D11; }
+    .mic-btn svg {
+      width: 22px;
+      height: 22px;
+      fill: #999;
+      transition: fill 0.2s;
+      pointer-events: none;
+    }
+
+    .text-row { flex: 1; display: flex; gap: 8px; }
+    .text-row input {
+      flex: 1;
+      font-size: 14px;
+      padding: 0 14px;
+      height: 48px;
+      border-radius: 12px;
+      border: 1px solid #ddd;
+      background: #fafafa;
+      color: #1a1a1a;
+      outline: none;
+      font-family: inherit;
+      transition: border-color 0.2s;
+    }
+    .text-row input:focus { border-color: #999; }
+
+    .send-btn {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      border: 1px solid #ddd;
+      background: #fff;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: background 0.15s;
+    }
+    .send-btn:hover { background: #f5f5f0; }
+    .send-btn svg { width: 16px; height: 16px; fill: #999; pointer-events: none; }
+
+    /* Action row */
+    .action-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .clear-btn {
+      font-size: 12px;
+      color: #bbb;
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 4px 0;
+      transition: color 0.15s;
+    }
+    .clear-btn:hover { color: #A32D2D; }
+
+    .footer {
+      font-size: 11px;
+      color: #ccc;
+      text-align: right;
+    }
+
+    /* Pulse animation for mic */
+    @keyframes pulse {
+      0%   { box-shadow: 0 0 0 0 rgba(151, 196, 89, 0.5); }
+      70%  { box-shadow: 0 0 0 10px rgba(151, 196, 89, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(151, 196, 89, 0); }
+    }
+    .mic-btn.active { animation: pulse 1.2s infinite; }
+  </style>
+</head>
+<body>
+
+<div class="app">
+
+  <div class="header">
+    <div class="title-block">
+      <div class="title">Voice AI Assistant</div>
+      <div class="subtitle">Powered by GPT-4o · Whisper · Alloy</div>
+    </div>
+    <span class="pill" id="pill">Idle</span>
+  </div>
+
+  <div class="api-row">
+    <input type="password" id="apiKey" placeholder="Paste your OpenAI API key (sk-...)" autocomplete="off"/>
+    <button onclick="saveKey()">Save key</button>
+  </div>
+
+  <div class="chatbox" id="chatbox">
+    <div class="empty-hint" id="emptyHint">
+      Save your API key above<br>
+      Then hold the mic button to speak<br>
+      or type a message below
+    </div>
+  </div>
+
+  <div class="controls">
+    <button
+      class="mic-btn"
+      id="micBtn"
+      onmousedown="startRec()"
+      onmouseup="stopRec()"
+      ontouchstart="startRec(event)"
+      ontouchend="stopRec(event)"
+      title="Hold to speak"
+    >
+      <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+        <path d="M12 1a4 4 0 0 1 4 4v7a4 4 0 0 1-8 0V5a4 4 0 0 1 4-4zm-6.5 9.5a.75.75 0 0 1 .75.75 5.75 5.75 0 0 0 11.5 0 .75.75 0 0 1 1.5 0 7.25 7.25 0 0 1-6.5 7.21V21h2.5a.75.75 0 0 1 0 1.5h-6.5a.75.75 0 0 1 0-1.5H11v-2.54A7.25 7.25 0 0 1 4.75 11.25a.75.75 0 0 1 .75-.75z"/>
+      </svg>
+    </button>
+
+    <div class="text-row">
+      <input
+        type="text"
+        id="textInput"
+        placeholder="Or type your message and press Enter..."
+        onkeydown="if(event.key==='Enter') sendText()"
+      />
+      <button class="send-btn" onclick="sendText()" title="Send">
+        <svg viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="action-row">
+    <button class="clear-btn" onclick="clearChat()">Clear conversation</button>
+    <div class="footer">Voice: Alloy &nbsp;|&nbsp; Model: GPT-4o &nbsp;|&nbsp; Runs locally</div>
+  </div>
+
+</div>
+
+<script>
+  let apiKey = '';
+  let mediaRecorder = null;
+  let audioChunks = [];
+  let isRecording = false;
+  let audioCtx = null;
+  let currentAudioSource = null;
+
+  async function ensureAudioReady() {
+    const AudioCtor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtor) {
+      throw new Error('Web Audio is not supported in this browser');
+    }
+
+    if (!audioCtx || audioCtx.state === 'closed') {
+      audioCtx = new AudioCtor();
+    }
+
+    if (audioCtx.state === 'suspended') {
+      await audioCtx.resume();
+    }
+
+    return audioCtx;
+  }
+
+  function stopCurrentAudio() {
+    if (!currentAudioSource) return;
+    try {
+      currentAudioSource.stop();
+    } catch (err) {
+      // Source may already have ended.
+    }
+    currentAudioSource = null;
+  }
+
+  /* ── API Key ── */
+  function saveKey() {
+    const k = document.getElementById('apiKey').value.trim();
+    if (!k.startsWith('sk-')) {
+      setStatus('error', 'Invalid key');
+      setTimeout(() => setStatus('idle', 'Idle'), 2000);
+      return;
+    }
+    apiKey = k;
+    document.getElementById('apiKey').value = '••••••••••••••••••••';
+    setStatus('success', 'Key saved');
+    setTimeout(() => setStatus('idle', 'Idle'), 1500);
+  }
+
+  /* ── Status pill ── */
+  function setStatus(state, label) {
+    const p = document.getElementById('pill');
+    p.className = 'pill' + (state !== 'idle' ? ' ' + state : '');
+    p.textContent = label;
+  }
+
+  /* ── Add message to chat ── */
+  function addMsg(role, text) {
+    const box = document.getElementById('chatbox');
+    const hint = document.getElementById('emptyHint');
+    if (hint) hint.remove();
+
+    const wrap = document.createElement('div');
+    wrap.className = 'msg-wrap ' + role;
+
+    const label = document.createElement('div');
+    label.className = 'msg-label';
+    label.textContent = role === 'user' ? 'You' : 'Assistant';
+
+    const bubble = document.createElement('div');
+    bubble.className = 'msg ' + role;
+    bubble.textContent = text;
+
+    wrap.appendChild(label);
+    wrap.appendChild(bubble);
+    box.appendChild(wrap);
+    box.scrollTop = box.scrollHeight;
+  }
+
+  /* ── Clear chat ── */
+  async function clearChat() {
+    await fetch('/clear', { method: 'POST' });
+    const box = document.getElementById('chatbox');
+    box.innerHTML = '<div class="empty-hint" id="emptyHint">Save your API key above<br>Then hold the mic button to speak<br>or type a message below</div>';
+  }
+
+  /* ── Recording ── */
+  async function startRec(e) {
+    if (e) e.preventDefault();
+    if (!apiKey) { setStatus('error', 'No API key'); return; }
+    if (isRecording) return;
+    stopCurrentAudio();
+    await ensureAudioReady();
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaRecorder = new MediaRecorder(stream);
+      audioChunks = [];
+      mediaRecorder.ondataavailable = ev => audioChunks.push(ev.data);
+      mediaRecorder.start();
+      isRecording = true;
+      document.getElementById('micBtn').classList.add('active');
+      setStatus('listening', 'Listening...');
+    } catch (err) {
+      setStatus('error', 'Mic access denied');
+      setTimeout(() => setStatus('idle', 'Idle'), 2000);
+    }
+  }
+
+  async function stopRec(e) {
+    if (e) e.preventDefault();
+    if (!isRecording || !mediaRecorder) return;
+    isRecording = false;
+    document.getElementById('micBtn').classList.remove('active');
+    setStatus('thinking', 'Transcribing...');
+
+    mediaRecorder.stop();
+    mediaRecorder.stream.getTracks().forEach(t => t.stop());
+
+    mediaRecorder.onstop = async () => {
+      const blob = new Blob(audioChunks, { type: 'audio/webm' });
+      const transcript = await transcribe(blob);
+      if (!transcript) { setStatus('idle', 'Idle'); return; }
+      await handleInput(transcript);
+    };
+  }
+
+  /* ── Whisper via Flask ── */
+  async function transcribe(blob) {
+    const fd = new FormData();
+    fd.append('audio', blob, 'audio.webm');
+    fd.append('api_key', apiKey);
+    try {
+      const res = await fetch('/transcribe', { method: 'POST', body: fd });
+      const data = await res.json();
+      if (data.error) throw new Error(data.error);
+      return data.text || null;
+    } catch (err) {
+      setStatus('error', 'Transcription failed');
+      setTimeout(() => setStatus('idle', 'Idle'), 2000);
+      return null;
+    }
+  }
+
+  /* ── Text input ── */
+  async function sendText() {
+    if (!apiKey) { setStatus('error', 'No API key'); return; }
+    await ensureAudioReady();
+    const inp = document.getElementById('textInput');
+    const text = inp.value.trim();
+    if (!text) return;
+    inp.value = '';
+    await handleInput(text);
+  }
+
+  /* ── Main flow ── */
+  async function handleInput(text) {
+    addMsg('user', text);
+    setStatus('thinking', 'Thinking...');
+
+    try {
+      const res = await fetch('/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ api_key: apiKey, message: text })
+      });
+      const data = await res.json();
+      if (data.error) throw new Error(data.error);
+
+      addMsg('ai', data.reply);
+      setStatus('speaking', 'Speaking...');
+      await speak(data.reply);
+      setStatus('idle', 'Idle');
+    } catch (err) {
+      setStatus('error', 'Something went wrong');
+      setTimeout(() => setStatus('idle', 'Idle'), 2000);
+    }
+  }
+
+  /* ── TTS via Flask ── */
+  async function speak(text) {
+  try {
+    const res = await fetch('/speak', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ api_key: apiKey, text })
+    });
+
+    if (!res.ok) {
+      setStatus('error', 'TTS failed');
+      return;
+    }
+
+    const arrayBuffer = await res.arrayBuffer();
+
+    const ctx = await ensureAudioReady();
+    const decoded = await ctx.decodeAudioData(arrayBuffer);
+    stopCurrentAudio();
+
+    const source = ctx.createBufferSource();
+    source.buffer = decoded;
+    source.connect(ctx.destination);
+    currentAudioSource = source;
+
+    return new Promise((resolve) => {
+      source.onended = () => {
+        if (currentAudioSource === source) currentAudioSource = null;
+        resolve();
+      };
+      source.start(0);
+    });
+
+  } catch (err) {
+    console.error('Speak error:', err);
+    setStatus('error', 'TTS failed');
+  }
+}
+</script>
+
+</body>
+</html>
